@@ -1,0 +1,32 @@
+[package]
+name = "yomu"
+version = "0.1.0"
+edition = "2021"
+description = "A lightweight editor for reading code and reviewing AI-generated changes"
+license = "MIT"
+repository = "https://github.com/dak2/yomu"
+
+[dependencies]
+tempfile = "3"
+rustix = { version = "1", features = ["fs"] }
+egui = "0.31"
+alacritty_terminal = "0.25"
+portable-pty = "0.9"
+ignore = "0.4"
+
+[profile.release]
+opt-level = 2
+strip = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rfd = "0.15"
+egui-winit = { version="0.31", default-features=false, features=["clipboard"] }
+winit = {version="0.30", default-features=false, features=["rwh_06"]}
+objc2 = "0.6"
+objc2-quartz-core = {version="0.3.2",default-features=false,features=["std","objc2-core-foundation","CALayer","CATransaction"]}
+objc2-io-surface = { version="0.3",default-features=false,features=["std","objc2","objc2-core-foundation","IOSurfaceRef","IOSurfaceTypes","libc"] }
+objc2-core-foundation = { version="0.3",default-features=false,features=["std","CFDictionary","CFNumber","CFString","objc2"] }
+memmap2 = "0.9"
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow","default_fonts","x11","wayland"] }
