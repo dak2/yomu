@@ -71,6 +71,14 @@ Both views cover tracked files under the selected folder. With a file open, the 
 
 Scroll the editor independently of the comparison. The two sides of a diff scroll together. Drag the divider to resize the panes or double-click it to reset their widths. **Diff** refreshes when you save. Press **⌘R** or **Ctrl+R** to pick up changes made outside Yomu.
 
+## Search across files
+
+Click the magnifying glass beside **Files** or press **⌘⇧F** on macOS or **Ctrl+Shift+F** on Linux. Type a literal string to search the open folder. Toggle **Aa** to match case. Enable `.*` to use a regular expression, such as `^fn\s+\w+` to find Rust function declarations at the start of a line. Use the arrow keys and **Enter** in the search field, or click a result, to jump to the matching line. The sidebar stays open so you can compare results. Press **Esc** or click **×** to close it.
+
+Patterns apply to one line at a time. Yomu treats punctuation literally unless regular expressions are enabled. Both modes run inside the editor without passing input to the shell or an agent. Queries are limited to 512 characters. Control characters, directional overrides, invalid expressions, and overly complex patterns are rejected. Lookaround and backreferences are unsupported.
+
+Search runs in the background after a short typing pause. It includes unsaved changes to the current file, follows ignore rules, and skips Git metadata, symlinks, binary files, and files larger than 16 MiB. Results show the first match on each of up to 1,000 matching lines in UTF-8 files. Use the shortcut again to refresh the results after edits.
+
 ## Ask about a line
 
 1. Click a line number, or right-click editable code and choose **Ask about this line**. In read-only files and diffs, you can also double-click the line.
@@ -133,6 +141,7 @@ Click **?** or press **F1** to open Help. While the terminal has focus, it recei
 | Open a folder | ⌘O | Ctrl+O |
 | Toggle the file tree | ⌘B | Ctrl+B |
 | Find a file by partial path | ⌘P | Ctrl+P |
+| Search text across files | ⌘⇧F | Ctrl+Shift+F |
 | Reload | ⌘R | Ctrl+R |
 | Toggle terminal | ⌘J or Ctrl+Backtick | Ctrl+Backtick |
 | Move focus between terminal and open chat | ⌘⇧J | Ctrl+Shift+J |

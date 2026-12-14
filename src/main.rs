@@ -9,6 +9,7 @@ mod help;
 mod preferences;
 #[cfg(target_os = "macos")]
 mod raster;
+mod search;
 mod split;
 use chat::{Action, Chat, Draft, Session};
 mod document;
@@ -353,6 +354,7 @@ fn entries(path: &Path, depth: usize) -> Vec<Entry> {
 }
 enum Navigate {
     Load(Source),
+    Jump(search::Hit),
     Open(PathBuf),
     Close,
 }
@@ -381,6 +383,8 @@ struct App {
     active: bool,
     error: String,
     search: bool,
+    project: search::Search,
+    jump: Option<search::Hit>,
     query: String,
     files: Vec<PathBuf>,
     index: Option<Receiver<Vec<PathBuf>>>,
@@ -459,6 +463,7 @@ impl App {
                 self.doc = None;
                 match next {
                     Navigate::Open(path) => self.open(ctx, path),
+                    Navigate::Jump(hit) => self.jump_to(ctx, hit),
                     Navigate::Load(source) => self.load(ctx, source),
                     Navigate::Close => {
                         self.closing = true;
@@ -509,6 +514,8 @@ impl App {
             self.chat.draft = None;
             self.chat.threads.clear();
             self.diff = None;
+            self.project = Default::default();
+            self.jump = None;
             self.root = root;
             if let Some(pref) = &self.last_folder {
                 if let Err(err) = preferences::remember(pref, &self.root) {
@@ -542,6 +549,28 @@ impl App {
         let pending = self.read_async(ctx, Source::Diff(staged));
         self.diff.as_mut().unwrap().pending = Some(pending);
     }
+    fn jump_to(&mut self, ctx: &Context, hit: search::Hit) {
+        let source = Source::File((*hit.path).clone());
+        if self.source.as_ref() == Some(&source) && self.pending.is_none() && self.doc.is_some() {
+            self.active = false;
+            self.jump = Some(hit);
+            self.reveal_match();
+        } else if self.dirty() {
+            self.guard(Navigate::Jump(hit));
+        } else {
+            self.load(ctx, source);
+            self.jump = Some(hit);
+        }
+        ctx.request_repaint();
+    }
+    fn reveal_match(&mut self) {
+        if let (Some(hit), Some(doc)) = (self.jump.take(), self.doc.as_mut()) {
+            doc.jump = hit.locate(doc);
+            if doc.jump.is_none() {
+                self.error = "The match changed. Search again to refresh results.".into();
+            }
+        }
+    }
     fn load(&mut self, ctx: &Context, source: Source) {
         if let Source::Diff(staged) = source {
             self.load_diff(ctx, staged);
@@ -551,6 +580,7 @@ impl App {
             self.guard(Navigate::Load(source));
             return;
         }
+        self.jump = None;
         self.version += 1;
 
         self.active = false;
@@ -985,7 +1015,8 @@ impl App {
             }
             self.needs_font |= !doc.text.is_ascii();
             self.doc = Some(doc);
-            self.pending = None
+            self.pending = None;
+            self.reveal_match();
         }
         if let Some(files) = self.index.as_ref().and_then(|r| r.try_recv().ok()) {
             self.files = files;
@@ -1002,6 +1033,7 @@ impl App {
                     })
                 || self.chat.draft.is_some()
                 || self.term
+                || self.project.open
                 || self.search
                 || self.folder.is_some())
         {
@@ -1083,7 +1115,14 @@ impl App {
             self.save(ctx);
         }
         if ctx.input(|i| i.key_pressed(Key::Escape)) {
-            if !self.search && self.folder.is_none() && !self.active {
+            if self.project.open
+                && !self.search
+                && self.folder.is_none()
+                && !self.active
+                && self.confirm.is_none()
+            {
+                self.project.close();
+            } else if !self.search && self.folder.is_none() && !self.active {
                 self.chat.draft = None;
             }
             self.search = false;
@@ -1094,8 +1133,29 @@ impl App {
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.add_space(2.);
-                    if tool(ui, "Files", self.show_tree) || shortcut(Key::B) {
-                        self.show_tree = !self.show_tree
+                    if tool(ui, "Files", self.show_tree && !self.project.open) || shortcut(Key::B) {
+                        self.show_tree = self.project.open || !self.show_tree;
+                        self.project.close();
+                    }
+                    let clicked = search::button(ui, self.project.open);
+                    if self.confirm.is_none()
+                        && self.close_shell.is_none()
+                        && self.folder.is_none()
+                        && (clicked
+                            || ctx.input_mut(|i| {
+                                i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::F)
+                            }))
+                    {
+                        if clicked && self.project.open {
+                            self.project.close();
+                        } else {
+                            self.search = false;
+                            self.active = false;
+                            if let Some(d) = self.chat.draft.as_mut() {
+                                d.focus = false;
+                            }
+                            self.project.show();
+                        }
                     }
                     if shortcut(Key::O) {
                         self.active = false;
@@ -1171,7 +1231,20 @@ impl App {
                     });
                 });
         }
-        if self.show_tree {
+        if self.project.open {
+            let hit = SidePanel::left("project-search")
+                .default_width(320.)
+                .width_range(210.0..=(ctx.available_rect().width() * 0.55).max(210.))
+                .frame(panel(palette().panel))
+                .show(ctx, |ui| {
+                    self.project
+                        .draw(ui, &self.root, self.source.as_ref(), self.doc.as_ref())
+                })
+                .inner;
+            if let Some(hit) = hit {
+                self.jump_to(ctx, hit);
+            }
+        } else if self.show_tree {
             SidePanel::left("tree")
                 .default_width(220.)
                 .width_range(130.0..=450.)

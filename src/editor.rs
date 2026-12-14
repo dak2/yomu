@@ -286,6 +286,43 @@ pub fn draw(ui: &mut Ui, doc: &mut Doc, id: u64, chat: &mut Chat, hash: bool) ->
                 .max(0.),
         );
     }
+    if let Some(jump) = doc.jump.take() {
+        let scale = ui.ctx().pixels_per_point();
+        let line_height = (21. * scale).round() / scale;
+        let row = jump.row
+            + if anchor.is_some_and(|a| a < jump.row) {
+                extra
+            } else {
+                0
+            };
+        let start = doc.text[..jump.bytes.start].chars().count();
+        let end = start + doc.text[jump.bytes.clone()].chars().count();
+        let field = Id::new(("file", id));
+        let mut state = TextEdit::load_state(ui.ctx(), field).unwrap_or_default();
+        state.cursor.set_char_range(Some(text::CCursorRange::two(
+            text::CCursor::new(start),
+            text::CCursor::new(end),
+        )));
+        state.store(ui.ctx(), field);
+        ui.memory_mut(|m| m.request_focus(field));
+        let x = ui.fonts(|f| {
+            f.layout_no_wrap(
+                doc.text[doc.lines[jump.row]..jump.bytes.end].into(),
+                code_font(),
+                palette().text,
+            )
+            .size()
+            .x
+        });
+        scroll = scroll.scroll_offset(vec2(
+            if x + 96. > width {
+                (x + 70. - width * 0.75).max(0.)
+            } else {
+                0.
+            },
+            (row as f32 * line_height - height * 0.35).max(0.),
+        ));
+    }
     scroll.show_viewport(ui, |ui, viewport| {
         let origin = ui.cursor().min;
         let mut edit = ui.new_child(UiBuilder::new().max_rect(Rect::from_min_size(

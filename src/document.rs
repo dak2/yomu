@@ -7,6 +7,8 @@ pub enum Source {
     Diff(bool),
 }
 pub struct Doc {
+    pub jump: Option<search::Location>,
+    highlight: Option<usize>,
     pub comparison: Option<split::Index>,
     pub text: String,
     pub lines: Vec<usize>,
@@ -20,6 +22,8 @@ impl Doc {
             text,
             lines,
             buffer: None,
+            jump: None,
+            highlight: None,
             comparison: None,
         }
     }
@@ -225,6 +229,19 @@ pub fn draw(
         let offset = old.min(top).max(bottom - ui.available_height()).max(0.);
         scroll = scroll.vertical_scroll_offset(offset);
     }
+    if let Some(jump) = doc.jump.take() {
+        doc.highlight = Some(jump.row);
+        let row = jump.row
+            + if anchor.is_some_and(|a| a < jump.row) {
+                extra
+            } else {
+                0
+            };
+        scroll = scroll.scroll_offset(vec2(
+            0.,
+            (row as f32 * 21. - viewport.height() * 0.35).max(0.),
+        ));
+    }
     scroll.show_rows(ui, 21., count + extra, |ui, range| {
         let mut row = range.start;
         while row < range.end {
@@ -269,7 +286,9 @@ pub fn draw(
             let (r, response) =
                 ui.allocate_exact_size(vec2(width.max(galley.size().x + 86.), 21.), Sense::click());
             let p = ui.painter();
-            if anchor == Some(i) {
+            if doc.highlight == Some(i) {
+                p.rect_filled(r, 0., palette().selection);
+            } else if anchor == Some(i) {
                 p.rect_filled(r, 0., palette().surface);
             } else if response.hovered() {
                 p.rect_filled(r, 0., palette().panel);

@@ -211,8 +211,16 @@ fn files(ui: &mut Ui, mac: bool, lang: Language) {
                 lang.text("Find a file by path", "パスの一部でファイルを検索"),
             ),
             (
+                if mac {
+                    "⌘ Shift F"
+                } else {
+                    "Ctrl + Shift + F"
+                },
+                lang.text("Search text across files", "ファイルを横断して文字列を検索"),
+            ),
+            (
                 "Enter",
-                lang.text("Open the first match", "検索結果の先頭を開く"),
+                lang.text("Open the selected match", "選択した検索結果を開く"),
             ),
             (
                 if mac { "⌘ B" } else { "Ctrl + B" },
