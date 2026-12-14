@@ -1,0 +1,70 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            platform: macos-arm64
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      SHELL: /bin/sh
+      ARCHIVE: yomu-${{ matrix.platform }}.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and build
+        shell: bash
+        run: |
+          rustup default stable
+          cargo test --release --locked
+          cargo build --release --locked
+          version=$(target/release/yomu --version | cut -d ' ' -f2)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" == "v$version" ]]
+          fi
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            test "$(uname -m)" = arm64
+            test "$(plutil -extract CFBundleShortVersionString raw macos/Info.plist)" = "$version"
+            ./macos/bundle.sh
+            COPYFILE_DISABLE=1 tar -czf "$ARCHIVE" -C target/release Yomu.app
+          else
+            test "$(uname -m)" = x86_64
+            tar -czf "$ARCHIVE" -C target/release yomu
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.platform }}
+          path: ${{ env.ARCHIVE }}
+          if-no-files-found: error
+  publish:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publish both platforms
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum yomu-linux-x86_64.tar.gz yomu-macos-arm64.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" *.tar.gz SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "Yomu $GITHUB_REF_NAME" \
+            --generate-notes --notes 'Install with `brew install dak2/tap/yomu` once the tap syncs. The macOS app is locally signed and not notarized. Linux requires x86-64, X11 or Wayland, and OpenGL.'

@@ -120,6 +120,10 @@ fn add_japanese(fonts: &mut FontDefinitions) {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let start = Instant::now();
     let mut args = std::env::args_os().skip(1).peekable();
+    if args.peek().is_some_and(|s| s == "--version") {
+        println!("yomu {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if args.peek().is_some_and(|s| s == "--list-agents") {
         let mut agents = chat::Agents::default();
         agents.detect();

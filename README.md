@@ -14,6 +14,20 @@ Yomu is built with Rust and egui for Apple Silicon Macs and x86-64 Linux.
 
 ## Quick start
 
+Install the prebuilt executable with [Homebrew](https://github.com/dak2/homebrew-tap) on Apple Silicon macOS or x86-64 Linux.
+
+```sh
+brew install dak2/tap/yomu
+yomu --version
+yomu .
+```
+
+Use `brew update` and `brew upgrade dak2/tap/yomu` to upgrade. If you have another copy on PATH, use `which -a yomu` to check which one runs.
+
+For a standalone download, see [Releases](https://github.com/dak2/yomu/releases/latest). The macOS archive contains Yomu.app. On Linux, extract the archive and run `./yomu .`.
+
+### Install from source
+
 Install Rust and Cargo, then build Yomu from source.
 
 ```sh
@@ -42,14 +56,7 @@ Run `./macos/bundle.sh` from the repository root to build a local app bundle. Th
 
 ### Linux
 
-After installing with Cargo, run `yomu .`. If you have a standalone binary named `yomu-linux-x86_64`, run the following commands instead.
-
-```sh
-chmod +x ./yomu-linux-x86_64
-./yomu-linux-x86_64 /path/to/project
-```
-
-The Linux build targets glibc 2.31 and needs X11 or Wayland with OpenGL. Install Noto Sans CJK for Japanese text. Both platforms need `git` on PATH to show diffs.
+The Linux build targets Ubuntu 22.04 (glibc 2.35) or newer and needs X11 or Wayland with OpenGL. Install Noto Sans CJK for Japanese text. Both platforms need `git` on PATH to show diffs.
 
 ## Read and review
 
@@ -170,6 +177,10 @@ For each of the first three workloads, four samples taken about 170 ms apart, st
 On macOS, the CPU renders directly into an IOSurface. With a folder open, `vmmap` showed IOSurface memory falling from 63.3 MiB to 12.7 MiB. Yomu maps the system Japanese font read-only. On both platforms, it keeps drawing data for visible code and 32 extra lines on either side. Other lines retain character positions for selection and cursor movement.
 
 Window size, display scale, and content affect memory use. Linux uses OpenGL, so the macOS measurements do not apply there.
+
+## Releasing
+
+Update the version in Cargo.toml, Cargo.lock and macos/Info.plist. Push a matching stable tag such as `v0.1.0` to run tests and build both archives. The release workflow publishes them together with SHA256SUMS. The Homebrew tap checks for new releases hourly and also supports a manual sync.
 
 ## License
 
