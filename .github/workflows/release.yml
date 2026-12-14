@@ -23,7 +23,7 @@ jobs:
       SHELL: /bin/sh
       ARCHIVE: yomu-${{ matrix.platform }}.tar.gz
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Test and build
@@ -45,7 +45,7 @@ jobs:
             test "$(uname -m)" = x86_64
             tar -czf "$ARCHIVE" -C target/release yomu
           fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.platform }}
           path: ${{ env.ARCHIVE }}
@@ -57,7 +57,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
       - name: Publish both platforms
